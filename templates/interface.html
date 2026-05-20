@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeliBot | Tracking Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;700&family=Rajdhani:wght@500;600;700&display=swap"
+        rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --border: rgba(255, 255, 255, 0.08);
+            --accent: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.3);
+            --success: #10b981;
+            --danger: #ef4444;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            background-image:
+                radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.15) 0%, transparent 50%);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            line-height: 1.5;
+        }
+
+        /* HUD Header */
+        .status-bar {
+            background: rgba(13, 17, 23, 0.8);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 0.75rem 2rem;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .status-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-size: 1.25rem;
+            color: var(--accent);
+            text-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        .brand svg {
+            width: 24px;
+            height: 24px;
+            filter: drop-shadow(0 0 5px var(--accent));
+        }
+
+        .status-pill {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            padding: 0.4rem 1rem;
+            border-radius: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-dim);
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: var(--success);
+            box-shadow: 0 0 10px var(--success);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.4;
+                transform: scale(1.2);
+            }
+
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 2rem auto;
+            padding: 0 2rem;
+        }
+
+        .view-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 0.3rem;
+            border-radius: 0.75rem;
+            width: fit-content;
+            border: 1px solid var(--border);
+        }
+
+        .view-tab {
+            padding: 0.6rem 1.5rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .view-tab:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .view-tab.active {
+            background: var(--accent);
+            color: var(--bg);
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        .grid-main {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        @media (min-width: 1200px) {
+            .grid-main {
+                grid-template-columns: 1fr 400px;
+            }
+        }
+
+        /* Glass Cards */
+        .glass-card {
+            background: var(--panel-bg);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border);
+            border-radius: 1.25rem;
+            overflow: hidden;
+            box-shadow: var(--card-shadow);
+        }
+
+        .map-section {
+            position: relative;
+            height: 650px;
+        }
+
+        #map,
+        .camera-container {
+            height: 100% !important;
+            width: 100% !important;
+        }
+
+        .camera-container {
+            display: none;
+            background: #000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .camera-container.active {
+            display: flex;
+        }
+
+        /* Control Panel Styles */
+        .panel-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .panel-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--accent);
+        }
+
+        .panel-body {
+            padding: 1.5rem;
+        }
+
+        /* Control HUD Controls */
+        .d-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            max-width: 240px;
+            margin: 0 auto;
+        }
+
+        .control-btn {
+            aspect-ratio: 1;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text-main);
+        }
+
+        .control-btn:hover {
+            background: rgba(0, 242, 255, 0.1);
+            border-color: var(--accent);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 242, 255, 0.2);
+        }
+
+        .control-btn.active {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        .control-btn.stop {
+            color: var(--danger);
+            border-color: rgba(255, 62, 62, 0.3);
+        }
+
+        .control-btn.stop:hover {
+            background: var(--danger);
+            color: white;
+            box-shadow: 0 5px 15px rgba(255, 62, 62, 0.3);
+        }
+
+        /* Stat Grid */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border);
+            padding: 1rem;
+            border-radius: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .stat-item:hover {
+            border-color: var(--accent);
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        /* Leaflet Overrides */
+        .leaflet-container {
+            background: var(--bg) !important;
+        }
+
+        .leaflet-bar a {
+            background: var(--panel-bg) !important;
+            color: var(--text-main) !important;
+            border-bottom: 1px solid var(--border) !important;
+            backdrop-filter: blur(8px);
+        }
+
+        .camera-overlay {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .camera-input {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            color: white;
+            padding: 0.5rem 1rem;
+            font-size: 0.8rem;
+            flex: 1;
+        }
+
+        .save-btn {
+            background: var(--accent);
+            color: var(--bg);
+            border: none;
+            padding: 0 1rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+
+        .no-signal {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+            color: var(--text-dim);
+        }
+
+        /* Mode Option for internal panel logic */
+        .mode-switch {
+            display: flex;
+            gap: 0.5rem;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 0.25rem;
+            border-radius: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .mode-option {
+            flex: 1;
+            padding: 0.5rem;
+            text-align: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text-dim);
+        }
+
+        .mode-option.active {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--accent);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Status Bar -->
+    <header class="status-bar">
+        <div class="status-content">
+            <div class="brand">
+                <img src="/static/delibot_icon.png" alt="DeliBot Logo"
+                    style="width: 28px; height: 28px; border-radius: 5px;" />
+                DeliBot
+            </div>
+
+            <div style="display: flex; gap: 1rem;">
+                <div class="status-pill">
+                    <div class="status-dot"></div>
+                    <span id="gpsStatus">GPS Searching...</span>
+                </div>
+                <div class="status-pill">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
+                        <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    <span id="currentCoords">--</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Main View Switcher -->
+        <div class="view-tabs">
+            <div class="view-tab active" id="tabMap" onclick="switchView('map')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M1 6l8-4 8 4 6-4v16l-6 4-8-4-8 4V6z" />
+                </svg>
+                Navigation Map
+            </div>
+            <div class="view-tab" id="tabCamera" onclick="switchView('camera')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M23 7l-7 5 7 5V7z" />
+                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                </svg>
+                Live Camera
+            </div>
+        </div>
+
+        <div class="grid-main">
+            <!-- DISPLAY AREA -->
+            <div class="glass-card map-section">
+                <!-- Map View -->
+                <div id="mapView" class="active" style="height: 100%;">
+                    <div id="map"></div>
+                </div>
+
+                <!-- Camera View -->
+                <div id="cameraView" class="camera-container">
+                    <div style="position: absolute; top:0; left:0; right:0; z-index: 10;">
+                        <div class="camera-overlay">
+                            <input type="text" class="camera-input" id="cameraUrl"
+                                placeholder="MJPEG URL (e.g. http://192.168.1.50/stream)">
+                            <button class="save-btn" onclick="updateCameraStream()">Apply Stream</button>
+                        </div>
+                    </div>
+                    <img id="cameraStream" src="" alt="Live Stream"
+                        style="width: 100%; height: 100%; object-fit: contain;">
+                    <div id="noSignal" class="no-signal" style="text-align: center;">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-opacity="0.2" stroke-width="1">
+                            <path d="M23 7l-7 5 7 5V7z" />
+                            <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                            <line x1="1" y1="1" x2="23" y2="23" stroke="currentColor" stroke-opacity="0.5" />
+                        </svg>
+                        <p style="color: var(--text-dim); margin-top: 1rem;">No Camera Source Detected</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTROL PANEL -->
+            <aside style="display: flex; flex-direction: column; gap: 2rem;">
+
+                <!-- Navigation Controls -->
+                <div class="glass-card">
+                    <div class="panel-header">
+                        <span class="panel-title">System Controls</span>
+                    </div>
+                    <div class="panel-body">
+                        <div class="mode-switch">
+                            <div class="mode-option active" id="manualMode">Manual</div>
+                            <div class="mode-option" id="waypointMode">Waypoint</div>
+                        </div>
+
+                        <div id="manualControls">
+                            <div class="d-pad">
+                                <div></div>
+                                <button class="control-btn" onmousedown="sendCommand('forward')"
+                                    onmouseup="sendCommand('stop')">
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2.5">
+                                        <path d="M18 15l-6-6-6 6" />
+                                    </svg>
+                                </button>
+                                <div></div>
+
+                                <button class="control-btn" onmousedown="sendCommand('left')"
+                                    onmouseup="sendCommand('stop')">
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2.5">
+                                        <path d="M15 18l-6-6 6-6" />
+                                    </svg>
+                                </button>
+                                <button class="control-btn stop" onclick="sendCommand('stop')">
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                                        <rect x="6" y="6" width="12" height="12" rx="2" />
+                                    </svg>
+                                </button>
+                                <button class="control-btn" onmousedown="sendCommand('right')"
+                                    onmouseup="sendCommand('stop')">
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2.5">
+                                        <path d="M9 18l6-6-6-6" />
+                                    </svg>
+                                </button>
+
+                                <div></div>
+                                <button class="control-btn" onmousedown="sendCommand('backward')"
+                                    onmouseup="sendCommand('stop')">
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2.5">
+                                        <path d="M6 9l6 6 6-6" />
+                                    </svg>
+                                </button>
+                                <div></div>
+                            </div>
+                        </div>
+
+                        <div id="waypointInfo" style="display: none; margin-top: 1.5rem;">
+                            <div class="stat-item" style="border-color: var(--accent);">
+                                <div class="stat-label">Target Destination</div>
+                                <div class="stat-value" id="waypointCoords"
+                                    style="font-size: 1rem; color: var(--accent);">
+                                    Pick point on map</div>
+                            </div>
+
+                            <div class="stat-item" style="border-color: var(--accent); margin-top: 10px;">
+                                <div class="stat-label">Distance Remaining</div>
+                                <div class="stat-value" id="waypointDist" style="font-size: 1rem;">-- m</div>
+                            </div>
+
+                            <div class="stat-item" style="border-color: var(--success); margin-top: 10px;">
+                                <div class="stat-label">Estimated Time of Arrival (ETA)</div>
+                                <div class="stat-value" id="waypointEta"
+                                    style="font-size: 1rem; color: var(--success);">-- mins</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Telemetry -->
+                <div class="glass-card">
+                    <div class="panel-header">
+                        <span class="panel-title">Telemetry Data</span>
+                    </div>
+                    <div class="panel-body">
+                        <div class="stat-grid">
+                            <div class="stat-item">
+                                <div class="stat-label">Latitude</div>
+                                <div class="stat-value" id="statLat">--</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-label">Longitude</div>
+                                <div class="stat-value" id="statLng">--</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-label">Status</div>
+                                <div class="stat-value" id="statStatus">--</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-label">Power</div>
+                                <div class="stat-value" style="color: var(--success);">87%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </aside>
+        </div>
+    </div>
+
+    <script>
+        // ✅ Must point to your Flask server (NO /api here)
+        const API_URL = "http://172.20.10.3:5000";
+
+        let currentMode = "manual";
+        let map, robotMarker, waypointMarker;
+        let robotState = {};
+
+        // Initialize Leaflet Map
+        function initMap() {
+            // ✅ fixed longitude typo (-122.4194)
+            map = L.map('map').setView([37.7749, -122.4194], 13);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.de/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+
+
+            robotMarker = L.circleMarker([37.7749, -122.4194], {
+                radius: 8,
+                fillColor: '#4FD1C5',
+                color: '#4FD1C5',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.8
+            }).addTo(map);
+
+            // ===== ZOOM CONTROLS =====
+
+            // Preset zoom levels for different navigation distances
+            const zoomPresets = [
+                { label: "World", zoom: 2, icon: "🌍" },
+                { label: "Country", zoom: 5, icon: "🗺️" },
+                { label: "Region", zoom: 10, icon: "📍" },
+                { label: "City", zoom: 13, icon: "🏙️" },
+                { label: "Street", zoom: 16, icon: "🛣️" },
+                { label: "Road", zoom: 18, icon: "🚗" },
+                { label: "Precise", zoom: 19, icon: "📌" }
+            ];
+
+            // Create zoom preset buttons container
+            const zoomContainer = document.createElement('div');
+            zoomContainer.style.cssText = `
+                position: absolute;
+                bottom: 20px;
+                left: 20px;
+                z-index: 500;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                background: rgba(13, 17, 23, 0.9);
+                padding: 12px;
+                border-radius: 8px;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                backdrop-filter: blur(10px);
+                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            `;
+
+            // Create label
+            const zoomLabel = document.createElement('div');
+            zoomLabel.textContent = 'Zoom Level';
+            zoomLabel.style.cssText = `
+                font-size: 12px;
+                font-weight: 600;
+                color: #00f2ff;
+                letter-spacing: 1px;
+                text-transform: uppercase;
+                margin-bottom: 4px;
+                text-align: center;
+            `;
+            zoomContainer.appendChild(zoomLabel);
+
+            // Create quick-zoom buttons
+            const buttonRow1 = document.createElement('div');
+            buttonRow1.style.cssText = 'display: flex; gap: 6px; justify-content: center;';
+
+            zoomPresets.slice(0, 4).forEach(preset => {
+                const btn = document.createElement('button');
+                btn.innerHTML = preset.icon;
+                btn.title = preset.label + " (Zoom " + preset.zoom + ")";
+                btn.style.cssText = `
+                    width: 36px;
+                    height: 36px;
+                    border: 1px solid rgba(255, 255, 255, 0.1);
+                    background: rgba(255, 255, 255, 0.05);
+                    color: #e6edf3;
+                    border-radius: 6px;
+                    cursor: pointer;
+                    font-size: 18px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    transition: all 0.2s;
+                `;
+
+                btn.addEventListener('mouseover', () => {
+                    btn.style.background = 'rgba(0, 242, 255, 0.15)';
+                    btn.style.borderColor = '#00f2ff';
+                    btn.style.boxShadow = '0 0 10px rgba(0, 242, 255, 0.2)';
+                });
+
+                btn.addEventListener('mouseout', () => {
+                    btn.style.background = 'rgba(255, 255, 255, 0.05)';
+                    btn.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+                    btn.style.boxShadow = 'none';
+                });
+
+                btn.addEventListener('click', () => {
+                    map.setZoom(preset.zoom);
+                });
+
+                buttonRow1.appendChild(btn);
+            });
+
+            const buttonRow2 = document.createElement('div');
+            buttonRow2.style.cssText = 'display: flex; gap: 6px; justify-content: center;';
+
+            zoomPresets.slice(4).forEach(preset => {
+                const btn = document.createElement('button');
+                btn.innerHTML = preset.icon;
+                btn.title = preset.label + " (Zoom " + preset.zoom + ")";
+                btn.style.cssText = `
+                    width: 36px;
+                    height: 36px;
+                    border: 1px solid rgba(255, 255, 255, 0.1);
+                    background: rgba(255, 255, 255, 0.05);
+                    color: #e6edf3;
+                    border-radius: 6px;
+                    cursor: pointer;
+                    font-size: 18px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    transition: all 0.2s;
+                `;
+
+                btn.addEventListener('mouseover', () => {
+                    btn.style.background = 'rgba(0, 242, 255, 0.15)';
+                    btn.style.borderColor = '#00f2ff';
+                    btn.style.boxShadow = '0 0 10px rgba(0, 242, 255, 0.2)';
+                });
+
+                btn.addEventListener('mouseout', () => {
+                    btn.style.background = 'rgba(255, 255, 255, 0.05)';
+                    btn.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+                    btn.style.boxShadow = 'none';
+                });
+
+                btn.addEventListener('click', () => {
+                    map.setZoom(preset.zoom);
+                });
+
+                buttonRow2.appendChild(btn);
+            });
+
+            // Slider for fine control
+            const sliderContainer = document.createElement('div');
+            sliderContainer.style.cssText = 'margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.1);';
+
+            const slider = document.createElement('input');
+            slider.type = 'range';
+            slider.min = '2';
+            slider.max = '19';
+            slider.value = '13';
+            slider.style.cssText = `
+                width: 100%;
+                height: 4px;
+                border-radius: 2px;
+                background: rgba(255, 255, 255, 0.1);
+                outline: none;
+                -webkit-appearance: none;
+                appearance: none;
+                cursor: pointer;
+            `;
+
+            // Style slider thumb
+            const style = document.createElement('style');
+            style.textContent = `
+                input[type="range"]::-webkit-slider-thumb {
+                    -webkit-appearance: none;
+                    appearance: none;
+                    width: 14px;
+                    height: 14px;
+                    border-radius: 50%;
+                    background: #00f2ff;
+                    cursor: pointer;
+                    box-shadow: 0 0 8px rgba(0, 242, 255, 0.4);
+                }
+                
+                input[type="range"]::-moz-range-thumb {
+                    width: 14px;
+                    height: 14px;
+                    border-radius: 50%;
+                    background: #00f2ff;
+                    cursor: pointer;
+                    border: none;
+                    box-shadow: 0 0 8px rgba(0, 242, 255, 0.4);
+                }
+            `;
+            document.head.appendChild(style);
+
+            const sliderLabel = document.createElement('div');
+            sliderLabel.textContent = 'Zoom: 13';
+            sliderLabel.style.cssText = `
+                font-size: 11px;
+                color: #8b949e;
+                text-align: center;
+                margin-bottom: 6px;
+                font-family: 'Rajdhani', monospace;
+            `;
+
+            slider.addEventListener('input', (e) => {
+                const zoomLevel = parseInt(e.target.value);
+                map.setZoom(zoomLevel);
+                sliderLabel.textContent = `Zoom: ${zoomLevel}`;
+            });
+
+            // Update slider when map is zoomed via buttons or scroll
+            map.on('zoomend', () => {
+                slider.value = map.getZoom();
+                sliderLabel.textContent = `Zoom: ${map.getZoom()}`;
+            });
+
+            sliderContainer.appendChild(sliderLabel);
+            sliderContainer.appendChild(slider);
+
+            zoomContainer.appendChild(buttonRow1);
+            zoomContainer.appendChild(buttonRow2);
+            zoomContainer.appendChild(sliderContainer);
+
+            document.querySelector('.map-section').appendChild(zoomContainer);
+
+            map.on('click', function (e) {
+                if (currentMode === "waypoint") {
+                    setWaypoint(e.latlng.lat, e.latlng.lng);
+                }
+            });
+        }
+
+        // Send command
+        async function sendCommand(action) {
+            try {
+                // ✅ correct Flask route: /api/command
+                const response = await fetch(`${API_URL}/api/command`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action })
+                });
+                const data = await response.json();
+                console.log("Command sent:", action, data);
+            } catch (err) {
+                console.error("Error sending command:", err);
+            }
+        }
+
+        // Set waypoint
+        async function setWaypoint(lat, lng) {
+            try {
+                // ✅ correct Flask route: /api/waypoint
+                const response = await fetch(`${API_URL}/api/waypoint`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ latitude: lat, longitude: lng })
+                });
+                const data = await response.json();
+                console.log("Waypoint set:", data);
+
+                if (waypointMarker) map.removeLayer(waypointMarker);
+                waypointMarker = L.circleMarker([lat, lng], {
+                    radius: 8,
+                    fillColor: '#FFD700',
+                    color: '#FFD700',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                }).addTo(map);
+
+                document.getElementById("waypointInfo").classList.add("active");
+                document.getElementById("waypointCoords").textContent = `${lat.toFixed(4)}°, ${lng.toFixed(4)}°`;
+            } catch (err) {
+                console.error("Error setting waypoint:", err);
+            }
+        }
+
+        // WebSockets setup
+        const socket = io();
+
+        socket.on('connect', () => {
+            console.log('Connected to WebSocket server');
+            // Fetch initial state once
+            fetch(`${API_URL}/api/status`)
+                .then(res => res.json())
+                .then(data => handleStateUpdate(data));
+        });
+
+        socket.on('state_update', (data) => {
+            handleStateUpdate(data);
+        });
+
+        function handleStateUpdate(state) {
+            try {
+                robotState = state;
+
+                const gpsLocked = robotState.gps?.locked || false;
+                document.getElementById("gpsStatus").textContent =
+                    gpsLocked ? "GPS Locked" : "GPS Searching...";
+                document.getElementById("gpsStatus").parentElement.style.color =
+                    gpsLocked ? "var(--success)" : "var(--text-dim)";
+
+                const lat = robotState.gps?.latitude;
+                const lng = robotState.gps?.longitude;
+
+                document.getElementById("currentCoords").textContent =
+                    (typeof lat === "number" && typeof lng === "number")
+                        ? `${lat.toFixed(4)}°, ${lng.toFixed(4)}°`
+                        : `--`;
+
+                document.getElementById("statLat").textContent =
+                    (typeof lat === "number") ? lat.toFixed(6) : "--";
+                document.getElementById("statLng").textContent =
+                    (typeof lng === "number") ? lng.toFixed(6) : "--";
+
+                document.getElementById("statStatus").textContent = robotState.status || "Idle";
+
+                // Waypoint UI & Unlock Logic
+                if (robotState.mode === "waypoint") {
+                    document.getElementById("waypointInfo").style.display = "block";
+
+                    if (robotState.waypoint?.distance_m !== undefined) {
+                        const dist = robotState.waypoint.distance_m;
+                        document.getElementById("waypointDist").textContent = dist + " m";
+
+                        const eta = robotState.waypoint.eta_mins;
+                        document.getElementById("waypointEta").textContent = eta + " mins";
+                    }
+                } else {
+                    document.getElementById("waypointInfo").style.display = "none";
+                }
+
+                if (typeof lat === "number" && typeof lng === "number") {
+                    robotMarker.setLatLng([lat, lng]);
+                    map.panTo([lat, lng]);
+                }
+            } catch (err) {
+                console.error("Error updating status:", err);
+            }
+        }
+
+        // Mode selector
+        document.getElementById("manualMode").addEventListener("click", function () {
+            currentMode = "manual";
+            document.getElementById("manualMode").classList.add("active");
+            document.getElementById("waypointMode").classList.remove("active");
+
+            // Send mode change to robot
+            fetch(`${API_URL}/api/mode`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mode: "manual" })
+            }).catch(err => console.error("Error setting mode:", err));
+
+            sendCommand("stop");
+        });
+
+        document.getElementById("waypointMode").addEventListener("click", function () {
+            currentMode = "waypoint";
+            document.getElementById("waypointMode").classList.add("active");
+            document.getElementById("manualMode").classList.remove("active");
+
+            // Send mode change to robot
+            fetch(`${API_URL}/api/mode`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mode: "waypoint" })
+            }).catch(err => console.error("Error setting mode:", err));
+
+            document.getElementById("waypointInfo").classList.remove("active");
+        });
+
+        // Keyboard controls
+        document.addEventListener("keydown", (e) => {
+            if (currentMode === "manual") {
+                switch (e.key) {
+                    case "ArrowUp": sendCommand("forward"); break;
+                    case "ArrowDown": sendCommand("backward"); break;
+                    case "ArrowLeft": sendCommand("left"); break;
+                    case "ArrowRight": sendCommand("right"); break;
+                }
+            }
+        });
+
+        document.addEventListener("keyup", (e) => {
+            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+                sendCommand("stop");
+            }
+        });
+
+        // Initialize
+        initMap();
+        loadCameraSettings();
+
+        // --- Camera Logic ---
+        function switchView(view) {
+            const mapView = document.getElementById('mapView');
+            const cameraView = document.getElementById('cameraView');
+            const tabMap = document.getElementById('tabMap');
+            const tabCamera = document.getElementById('tabCamera');
+
+            if (view === 'map') {
+                mapView.classList.add('active');
+                mapView.style.display = 'block';
+                cameraView.classList.remove('active');
+                tabMap.classList.add('active');
+                tabCamera.classList.remove('active');
+                // Force map resize check
+                setTimeout(() => map.invalidateSize(), 100);
+            } else {
+                mapView.classList.remove('active');
+                mapView.style.display = 'none';
+                cameraView.classList.add('active');
+                tabMap.classList.remove('active');
+                tabCamera.classList.add('active');
+            }
+        }
+
+        function loadCameraSettings() {
+            const savedUrl = localStorage.getItem('rover_camera_url');
+            if (savedUrl) {
+                document.getElementById('cameraUrl').value = savedUrl;
+                updateCameraStream();
+            }
+        }
+
+        function updateCameraStream() {
+            const url = document.getElementById('cameraUrl').value;
+            const img = document.getElementById('cameraStream');
+            const noSignal = document.getElementById('noSignal');
+
+            if (url) {
+                img.src = url;
+                img.style.display = 'block';
+                noSignal.style.display = 'none';
+                localStorage.setItem('rover_camera_url', url);
+            } else {
+                img.src = '';
+                img.style.display = 'none';
+                noSignal.style.display = 'flex';
+                localStorage.removeItem('rover_camera_url');
+            }
+        }
+    </script>
+
+</body>
+
+</html>

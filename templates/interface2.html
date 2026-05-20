@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeliBot Delivery System</title>
+    <!-- Modern Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-dark: #0f172a;
+            --surface: #1e293b;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --success: #10b981;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background-image:
+                radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.15), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.1), transparent 25%);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 450px;
+            padding: 20px;
+            position: relative;
+        }
+
+        .card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            opacity: 0;
+            visibility: hidden;
+            position: absolute;
+            top: 0;
+            left: 20px;
+            right: 20px;
+            transform: translateY(20px) scale(0.95);
+            z-index: 1;
+        }
+
+        .card.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0) scale(1);
+            position: relative;
+            top: auto;
+            left: auto;
+            right: auto;
+            z-index: 10;
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #fff 0%, #a5b4fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+        }
+
+        p.subtitle {
+            text-align: center;
+            color: var(--text-muted);
+            margin-bottom: 30px;
+            font-size: 0.95rem;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 14px 16px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            color: white;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        .form-group input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+            background: rgba(15, 23, 42, 0.8);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--primary) 0%, #818cf8 100%);
+            color: white;
+            font-size: 1.05rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -10px var(--primary);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn.btn-outline {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            margin-top: 15px;
+        }
+
+        .btn.btn-outline:hover {
+            background: rgba(255, 255, 255, 0.05);
+            box-shadow: none;
+        }
+
+        .toggle-text {
+            text-align: center;
+            margin-top: 20px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .toggle-text a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .toggle-text a:hover {
+            color: #818cf8;
+            text-decoration: underline;
+        }
+
+        .error-msg {
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #ef4444;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .robot-icon {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 20px;
+            display: block;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.2) 0%, rgba(99, 102, 241, 0.05) 100%);
+            border-radius: 50%;
+            padding: 15px;
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            object-fit: cover;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .btn.loading .spinner {
+            display: block;
+        }
+
+        .btn.loading .btn-text {
+            display: none;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--success);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            transform: translateX(150%);
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 1000;
+            font-weight: 600;
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="notification" id="notification">Action Successful</div>
+
+    <div class="container">
+
+        <!-- LOGIN CARD -->
+        <div class="card active" id="login-card">
+            <img class="robot-icon" src="/static/delibot_icon.png" alt="DeliBot Logo" />
+            <h1>DeliBot Hub</h1>
+            <p class="subtitle">Log in to manage your deliveries</p>
+
+            <div id="login-error" class="error-msg" style="display: none;"></div>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" id="login-email" placeholder="john@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="login-password" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn" id="login-btn">
+                    <span class="btn-text">Sign In</span>
+                    <div class="spinner"></div>
+                </button>
+            </form>
+
+            <div class="toggle-text">
+                Don't have an account? <a onclick="switchCard('register-card')">Register here</a>
+            </div>
+        </div>
+
+        <!-- REGISTER CARD -->
+        <div class="card" id="register-card">
+            <img class="robot-icon" src="/static/delibot_icon.png" alt="DeliBot Logo" />
+            <h1>Join DeliBot</h1>
+            <p class="subtitle">Create an account to start shipping</p>
+
+            <div id="register-error" class="error-msg" style="display: none;"></div>
+
+            <form id="register-form">
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="register-name" placeholder="John Doe" required>
+                </div>
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" id="register-email" placeholder="john@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="register-password" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn" id="register-btn"
+                    style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                    <span class="btn-text">Create Account</span>
+                    <div class="spinner"></div>
+                </button>
+            </form>
+
+            <div class="toggle-text">
+                Already have an account? <a onclick="switchCard('login-card')">Sign in</a>
+            </div>
+        </div>
+
+        <!-- RECIPIENT SETUP CARD -->
+        <div class="card" id="recipient-card">
+            <img class="robot-icon" src="/static/delibot_icon.png" alt="DeliBot Logo" />
+            <h1>New Delivery</h1>
+            <p class="subtitle">Where is the robot going?</p>
+
+            <div id="name-error" class="error-msg" style="display: none;"></div>
+
+            <form id="recipient-form">
+                <div class="form-group">
+                    <label>What are you sending?</label>
+                    <input type="text" id="package-name" placeholder="e.g. Hot Coffee, Documents..." required>
+                </div>
+                <div class="form-group">
+                    <label>Recipient's Email Address</label>
+                    <input type="email" id="recipient-email" placeholder="jane@example.com" required>
+                </div>
+                <button type="submit" class="btn" id="send-btn"
+                    style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                    <span class="btn-text">Dispatch Robot</span>
+                    <div class="spinner"></div>
+                </button>
+                <button type="button" class="btn btn-outline" onclick="switchCard('login-card')">
+                    Log Out
+                </button>
+                <button type="button" class="btn btn-outline"
+                    style="margin-top: 10px; border-color: rgba(99, 102, 241, 0.5); color: #818cf8;"
+                    onclick="window.location.href='/admin'">
+                    View Delivery History
+                </button>
+            </form>
+        </div>
+
+        <!-- SUCCESS CARD -->
+        <div class="card" id="success-card">
+            <img class="robot-icon" src="/static/delibot_icon.png" alt="DeliBot Logo" />
+            <h1>Robot Dispatched!</h1>
+            <p class="subtitle" style="margin-bottom: 10px;">The recipient has been notified via email.</p>
+            <p class="subtitle" style="font-size: 0.85rem;">They will receive a secure link to track and control the
+                robot upon arrival.</p>
+
+            <button type="button" class="btn btn-outline" onclick="switchCard('recipient-card')">
+                Send Another Package
+            </button>
+            <button type="button" id="dashboard-link-btn" class="btn btn-outline"
+                style="margin-top: 10px; border-color: transparent; color: var(--primary);"
+                onclick="window.location.href='#'">
+                Go to Robot Dashboard ->
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        function switchCard(cardId) {
+            document.querySelectorAll('.card').forEach(card => {
+                card.classList.remove('active');
+            });
+            document.getElementById(cardId).classList.add('active');
+        }
+
+        function showNotification(msg) {
+            const notif = document.getElementById('notification');
+            notif.innerText = msg;
+            notif.classList.add('show');
+            setTimeout(() => {
+                notif.classList.remove('show');
+            }, 3000);
+        }
+
+        const API_BASE = window.location.protocol === 'file:' ? 'http://127.0.0.1:5000' : '';
+
+        // Login Logic
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('login-btn');
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            const errorDiv = document.getElementById('login-error');
+
+            btn.classList.add('loading');
+            errorDiv.style.display = 'none';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, password: password })
+                });
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    localStorage.setItem('userEmail', email); // Save for later
+                    showNotification("Login successful!");
+                    setTimeout(() => switchCard('recipient-card'), 1000);
+                } else {
+                    errorDiv.innerText = data.message || "Login failed";
+                    errorDiv.style.display = 'block';
+                }
+            } catch (err) {
+                console.error(err);
+                errorDiv.innerText = "Error connecting to server";
+                errorDiv.style.display = 'block';
+            } finally {
+                btn.classList.remove('loading');
+            }
+        });
+
+        // Register Logic
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('register-btn');
+            const name = document.getElementById('register-name').value;
+            const email = document.getElementById('register-email').value;
+            const password = document.getElementById('register-password').value;
+            const errorDiv = document.getElementById('register-error');
+
+            btn.classList.add('loading');
+            errorDiv.style.display = 'none';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name, email: email, password: password })
+                });
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showNotification("Account created! Please set up your delivery.");
+                    setTimeout(() => switchCard('recipient-card'), 1000);
+                } else {
+                    errorDiv.innerText = data.message || "Registration failed";
+                    errorDiv.style.display = 'block';
+                }
+            } catch (err) {
+                console.error(err);
+                errorDiv.innerText = "Error connecting to server";
+                errorDiv.style.display = 'block';
+            } finally {
+                btn.classList.remove('loading');
+            }
+        });
+
+        // Dispatch Logic
+        document.getElementById('recipient-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('send-btn');
+            const recipientEmail = document.getElementById('recipient-email').value;
+            const packageName = document.getElementById('package-name').value;
+            const nameError = document.getElementById('name-error');
+            nameError.style.display = 'none';
+
+            if (!packageName) {
+                nameError.innerText = "Please enter a delivery name.";
+                nameError.style.display = 'block';
+                return;
+            }
+
+            btn.classList.add('loading');
+
+            try {
+                const response = await fetch(`${API_BASE}/api/delivery/send`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        recipient_email: recipientEmail,
+                        package_name: packageName
+                    })
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    showNotification("Package dispatched and email sent!");
+                    // Update the dashboard button with the new unique tracking link
+                    document.getElementById('dashboard-link-btn').onclick = () => window.location.href = `/track/${data.tracking_id}`;
+                    setTimeout(() => switchCard('success-card'), 1000);
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Error connecting to server");
+            } finally {
+                btn.classList.remove('loading');
+            }
+        });
+    </script>
+</body>
+
+</html>

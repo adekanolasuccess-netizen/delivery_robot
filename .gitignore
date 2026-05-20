@@ -1,0 +1,25 @@
+.env
+*.db
+*.sqlite3
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+*.egg
+.vscode/
+.DS_Store
+Thumbs.db
+# Arduino build output
+*.hex
+*.elf
+*.bin
+*.o
+*.d
+*.log

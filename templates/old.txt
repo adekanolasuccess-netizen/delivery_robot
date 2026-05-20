@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RoboNav - GPS Control</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Rajdhani', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background-color: hsl(220, 30%, 8%);
+            color: hsl(200, 20%, 95%);
+            min-height: 100vh;
+        }
+
+        .status-bar {
+            background-color: hsl(220, 28%, 12%);
+            border-bottom: 1px solid hsl(220, 25%, 22%);
+            padding: 1rem 1.5rem;
+        }
+
+        .status-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .status-left {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: hsl(145, 85%, 50%);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .status-text {
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        .status-right {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            font-size: 0.875rem;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: hsl(200, 10%, 65%);
+        }
+
+        .gps-locked {
+            color: hsl(145, 85%, 50%);
+        }
+
+        .gps-unlocked {
+            color: hsl(0, 70%, 55%);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+
+        .grid-main {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        @media (min-width: 1024px) {
+            .grid-main {
+                grid-template-columns: 2fr 1fr;
+            }
+        }
+
+        .map-container {
+            position: relative;
+            height: 500px;
+            background: linear-gradient(135deg, hsl(220, 28%, 12%) 0%, hsl(220, 30%, 8%) 100%);
+            border-radius: 0.75rem;
+            border: 1px solid hsl(220, 25%, 22%);
+            overflow: hidden;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .leaflet-container {
+            background-color: hsl(220, 28%, 12%);
+        }
+
+        .right-column {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .control-panel {
+            background-color: hsl(220, 28%, 12%);
+            border-radius: 0.75rem;
+            border: 1px solid hsl(220, 25%, 22%);
+            padding: 1.5rem;
+        }
+
+        .panel-title {
+            font-size: 0.875rem;
+            font-weight: 500;
+            margin-bottom: 1rem;
+            color: hsl(190, 95%, 55%);
+        }
+
+        .mode-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .mode-btn {
+            padding: 0.5rem;
+            border: 1px solid hsl(220, 25%, 22%);
+            background-color: hsl(220, 28%, 14%);
+            color: hsl(200, 20%, 95%);
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            background-color: hsl(190, 95%, 55%);
+            color: hsl(220, 30%, 8%);
+            border-color: hsl(190, 95%, 55%);
+        }
+
+        .mode-btn:hover {
+            border-color: hsl(190, 95%, 55%);
+        }
+
+        .control-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .control-row {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .control-btn {
+            width: 56px;
+            height: 56px;
+            background-color: hsl(220, 28%, 14%);
+            border: 1px solid hsl(220, 25%, 22%);
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: hsl(200, 20%, 95%);
+        }
+
+        .control-btn:hover {
+            background-color: hsl(220, 28%, 18%);
+            border-color: hsl(190, 95%, 55%);
+        }
+
+        .control-btn.stop {
+            background-color: hsl(220, 28%, 14%);
+            color: hsl(0, 70%, 55%);
+            grid-column: 2;
+        }
+
+        .control-btn.stop:hover {
+            background-color: rgba(220, 38, 38, 0.2);
+        }
+
+        .control-icon {
+            width: 24px;
+            height: 24px;
+        }
+
+        .waypoint-info {
+            background: rgba(79, 209, 197, 0.1);
+            border: 1px solid hsl(190, 95%, 55%);
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+            margin: 1rem 0;
+            font-size: 0.75rem;
+            display: none;
+        }
+
+        .waypoint-info.active {
+            display: block;
+        }
+
+        .waypoint-label {
+            color: hsl(200, 10%, 65%);
+            margin-bottom: 0.25rem;
+        }
+
+        .waypoint-coords {
+            font-family: monospace;
+            color: hsl(190, 95%, 55%);
+        }
+
+        .info-panel {
+            background-color: hsl(220, 28%, 12%);
+            border-radius: 0.75rem;
+            border: 1px solid hsl(220, 25%, 22%);
+            padding: 1.5rem;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .stat-card {
+            background: rgba(79, 209, 197, 0.1);
+            border: 1px solid hsl(220, 25%, 22%);
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: hsl(200, 10%, 65%);
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-value {
+            font-size: 1rem;
+            font-weight: 700;
+            color: hsl(190, 95%, 55%);
+        }
+
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 0.5rem;
+        }
+
+        .status-indicator.connected {
+            background-color: hsl(145, 85%, 50%);
+        }
+
+        .status-indicator.disconnected {
+            background-color: hsl(0, 70%, 55%);
+        }
+
+        .instruction-text {
+            font-size: 0.75rem;
+            color: hsl(200, 10%, 65%);
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid hsl(220, 25%, 22%);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Status Bar -->
+    <div class="status-bar">
+        <div class="status-content">
+            <div class="status-left">
+                <div class="status-dot"></div>
+                <span class="status-text">GPS Navigation System Online</span>
+            </div>
+            <div class="status-right">
+                <div class="status-item">
+                    <span class="status-indicator" id="gpsIndicator"></span>
+                    <span id="gpsStatus">GPS: Searching</span>
+                </div>
+                <div class="status-item">
+                    <span>Mode: <span id="currentMode">Manual</span></span>
+                </div>
+                <div class="status-item">
+                    <span id="currentCoords">37.7749°N, 122.4194°W</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="container">
+        <div class="grid-main">
+            <!-- Map -->
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
+
+            <!-- Right Column -->
+            <div class="right-column">
+                <!-- Mode Selector -->
+                <div class="control-panel">
+                    <div class="panel-title">Navigation Mode</div>
+                    <div class="mode-selector">
+                        <button class="mode-btn active" id="manualMode">Manual Control</button>
+                        <button class="mode-btn" id="waypointMode">Waypoint Nav</button>
+                    </div>
+
+                    <!-- Manual Controls -->
+                    <div id="manualControls" class="control-buttons">
+                        <div class="control-row">
+                            <button id="btnForward" class="control-btn" onmousedown="sendCommand('forward')"
+                                onmouseup="sendCommand('stop')">
+                                <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <path d="m18 15-6-6-6 6" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="control-row">
+                            <button id="btnLeft" class="control-btn" onmousedown="sendCommand('left')"
+                                onmouseup="sendCommand('stop')">
+                                <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <path d="m15 18-6-6 6-6" />
+                                </svg>
+                            </button>
+                            <button id="btnStop" class="control-btn stop" onclick="sendCommand('stop')">
+                                <svg class="control-icon" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor"
+                                    stroke-width="2">
+                                    <rect width="18" height="18" x="3" y="3" rx="2" />
+                                </svg>
+                            </button>
+                            <button id="btnRight" class="control-btn" onmousedown="sendCommand('right')"
+                                onmouseup="sendCommand('stop')">
+                                <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <path d="m9 18 6-6-6-6" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="control-row">
+                            <button id="btnBackward" class="control-btn" onmousedown="sendCommand('backward')"
+                                onmouseup="sendCommand('stop')">
+                                <svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <path d="m6 9 6 6 6-6" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Waypoint Info -->
+                    <div id="waypointInfo" class="waypoint-info">
+                        <div class="waypoint-label">Target Waypoint</div>
+                        <div class="waypoint-coords" id="waypointCoords">Click map to set</div>
+                    </div>
+
+                    <div class="instruction-text">
+                        <strong>Instructions:</strong><br>
+                        <strong>Manual:</strong> Use buttons or arrow keys<br>
+                        <strong>Waypoint:</strong> Click on map to set target
+                    </div>
+                </div>
+
+                <!-- Info Panel -->
+                <div class="info-panel">
+                    <div class="panel-title">Robot Status</div>
+                    <div class="stat-grid">
+                        <div class="stat-card">
+                            <div class="stat-label">Latitude</div>
+                            <div class="stat-value" id="statLat">--</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Longitude</div>
+                            <div class="stat-value" id="statLng">--</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Status</div>
+                            <div class="stat-value" id="statStatus">Idle</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Mode</div>
+                            <div class="stat-value" id="statMode">Manual</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ✅ Must point to your Flask server (NO /api here)
+        const API_URL = "http://172.20.10.2:5000";
+
+        let currentMode = "manual";
+        let map, robotMarker, waypointMarker;
+        let robotState = {};
+
+        // Initialize Leaflet Map
+        function initMap() {
+            // ✅ fixed longitude typo (-122.4194)
+            map = L.map('map').setView([37.7749, -122.4194], 13);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            robotMarker = L.circleMarker([37.7749, -122.4194], {
+                radius: 8,
+                fillColor: '#4FD1C5',
+                color: '#4FD1C5',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.8
+            }).addTo(map);
+
+            map.on('click', function (e) {
+                if (currentMode === "waypoint") {
+                    setWaypoint(e.latlng.lat, e.latlng.lng);
+                }
+            });
+        }
+
+        // Send command
+        async function sendCommand(action) {
+            try {
+                // ✅ correct Flask route: /api/command
+                const response = await fetch(`${API_URL}/api/command`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action })
+                });
+                const data = await response.json();
+                console.log("Command sent:", action, data);
+            } catch (err) {
+                console.error("Error sending command:", err);
+            }
+        }
+
+        // Set waypoint
+        async function setWaypoint(lat, lng) {
+            try {
+                // ✅ correct Flask route: /api/waypoint
+                const response = await fetch(`${API_URL}/api/waypoint`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ latitude: lat, longitude: lng })
+                });
+                const data = await response.json();
+                console.log("Waypoint set:", data);
+
+                if (waypointMarker) map.removeLayer(waypointMarker);
+                waypointMarker = L.circleMarker([lat, lng], {
+                    radius: 8,
+                    fillColor: '#FFD700',
+                    color: '#FFD700',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                }).addTo(map);
+
+                document.getElementById("waypointInfo").classList.add("active");
+                document.getElementById("waypointCoords").textContent = `${lat.toFixed(4)}°, ${lng.toFixed(4)}°`;
+            } catch (err) {
+                console.error("Error setting waypoint:", err);
+            }
+        }
+
+        // Update status
+        async function updateStatus() {
+            try {
+                // ✅ correct Flask route: /api/status
+                const response = await fetch(`${API_URL}/api/status`, { cache: "no-store" });
+                robotState = await response.json();
+
+                const gpsLocked = robotState.gps?.locked || false;
+                document.getElementById("gpsIndicator").className =
+                    `status-indicator ${gpsLocked ? 'connected' : 'disconnected'}`;
+                document.getElementById("gpsStatus").textContent =
+                    gpsLocked ? "GPS: Locked" : "GPS: Searching";
+
+                const lat = robotState.gps?.latitude;
+                const lng = robotState.gps?.longitude;
+
+                document.getElementById("currentCoords").textContent =
+                    (typeof lat === "number" && typeof lng === "number")
+                        ? `${lat.toFixed(4)}°, ${lng.toFixed(4)}°`
+                        : `--`;
+
+                document.getElementById("statLat").textContent =
+                    (typeof lat === "number") ? lat.toFixed(6) : "--";
+                document.getElementById("statLng").textContent =
+                    (typeof lng === "number") ? lng.toFixed(6) : "--";
+
+                document.getElementById("statStatus").textContent = robotState.status || "Idle";
+                document.getElementById("statMode").textContent = robotState.mode || "Manual";
+                document.getElementById("currentMode").textContent =
+                    robotState.mode === "waypoint" ? "Waypoint" : "Manual";
+
+                // ✅ update marker even if lat/lng is 0 (don’t use `if (lat && lng)`)
+                if (typeof lat === "number" && typeof lng === "number") {
+                    robotMarker.setLatLng([lat, lng]);
+                    map.setView([lat, lng], 15, { animate: true });
+                }
+            } catch (err) {
+                console.error("Error updating status:", err);
+            }
+        }
+
+        // Mode selector
+        document.getElementById("manualMode").addEventListener("click", function () {
+            currentMode = "manual";
+            document.getElementById("manualMode").classList.add("active");
+            document.getElementById("waypointMode").classList.remove("active");
+            sendCommand("stop");
+        });
+
+        document.getElementById("waypointMode").addEventListener("click", function () {
+            currentMode = "waypoint";
+            document.getElementById("waypointMode").classList.add("active");
+            document.getElementById("manualMode").classList.remove("active");
+            document.getElementById("waypointInfo").classList.remove("active");
+        });
+
+        // Keyboard controls
+        document.addEventListener("keydown", (e) => {
+            if (currentMode === "manual") {
+                switch (e.key) {
+                    case "ArrowUp": sendCommand("forward"); break;
+                    case "ArrowDown": sendCommand("backward"); break;
+                    case "ArrowLeft": sendCommand("left"); break;
+                    case "ArrowRight": sendCommand("right"); break;
+                }
+            }
+        });
+
+        document.addEventListener("keyup", (e) => {
+            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+                sendCommand("stop");
+            }
+        });
+
+        // Initialize
+        initMap();
+        updateStatus();
+        setInterval(updateStatus, 1000);
+    </script>
+
+</body>
+
+</html>
